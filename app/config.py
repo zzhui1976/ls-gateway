@@ -11,8 +11,8 @@ class Settings(BaseSettings):
     port: int = 8200
     data_dir: Path = Path(".data")
 
-    # dsh 可执行文件与共享 API key
-    dsh_bin: Path = Path("/Users/zhangzhihui/file/llms/dsh/ls-platform/.venv/bin/dsh")
+    # dsh 可执行文件（ls-gateway 自己的 venv，自带 runtime wheel）
+    dsh_bin: Path = Path(__file__).resolve().parent.parent / ".venv" / "bin" / "dsh"
 
     # 用户实例池
     instance_base_port: int = 18300

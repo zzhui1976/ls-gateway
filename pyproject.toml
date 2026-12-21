@@ -10,4 +10,5 @@ dependencies = [
   "sqlalchemy>=2.0",
   "bcrypt>=4.2",
   "pydantic-settings>=2.4",
+  "deepseek-harness-sdk==0.3.0rc2",
 ]
