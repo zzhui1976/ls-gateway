@@ -50,6 +50,40 @@ class InstanceManager:
     def _user_home(self, username: str) -> Path:
         return settings.data_dir / "users" / username
 
+    PATCH_MARKER = "ls-gateway-managed"
+
+    def _ensure_profile_patch(self, home: Path) -> None:
+        """给用户的 web profile 注入网关管理的配置覆盖。
+
+        workspace-controller.documentsDirectory 指到用户专属目录，让
+        默认工作区（Documents/deepseek-harness/default-workspace）落在
+        服务器上该用户的目录，而不是宿主账号 ~/Documents。
+
+        幂等：标记块已存在则先剥掉再追加（保留用户自己的其他 patch 条目）。
+        """
+        import re as _re
+
+        profile_dir = home / "profiles" / "web"
+        profile_dir.mkdir(parents=True, exist_ok=True)
+        patch_path = profile_dir / "cordis.patch.yml"
+        raw = patch_path.read_text(encoding="utf-8") if patch_path.is_file() else ""
+
+        # 剥掉旧的托管块（从标记注释到下一个顶级 '- ' 之间）
+        pattern = _re.compile(
+            r"\n?# ls-gateway-managed.*?(?=\n- id:|\Z)", _re.DOTALL
+        )
+        raw = pattern.sub("", raw).rstrip() + "\n"
+
+        documents = (home / "Documents").resolve()
+        block = (
+            f"\n# ls-gateway-managed: 网关注入（勿手改，重启实例时自动维护）\n"
+            f"- id: workspace-controller\n"
+            f"  name: '@deepseek-ai/dsh-api-workspace-controller'\n"
+            f"  config:\n"
+            f"    documentsDirectory: {documents}\n"
+        )
+        patch_path.write_text(raw + block, encoding="utf-8")
+
     def _next_port(self) -> int:
         used = {i.port for i in self._instances.values()}
         port = settings.instance_base_port
@@ -69,6 +103,7 @@ class InstanceManager:
     async def _launch(self, username: str, api_key: str) -> Instance:
         home = self._user_home(username).resolve()
         home.mkdir(parents=True, exist_ok=True)
+        self._ensure_profile_patch(home)
         port = self._next_port()
         trusted = settings.gateway_domain
         env = {

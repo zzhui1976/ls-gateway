@@ -60,17 +60,21 @@ def _rewrite_head(method: str, target: str, header_lines: list[str], new_path: s
     WebSocket 升级请求必须保留 Connection: Upgrade（Node 只有见到它才触发
     upgrade 事件，否则当普通 GET 处理 → mux 无 HTTP 路由 → 404）。
     非升级请求统一 Connection: close（前置网关按连接转发一个请求）。
+
+    Origin 头改写为与 Host 相同的 authority：dsh 实例的 fence 要求
+    Origin == Host（浏览器跨域防御），经代理时两者必须一起改。
     """
     out_lines = [f"{method} {new_path} HTTP/1.1"]
     is_upgrade = any(
         line.lower().startswith("upgrade:") and line.split(":", 1)[1].strip().lower() == "websocket"
         for line in header_lines
     )
+    has_origin = any(line.lower().startswith("origin:") for line in header_lines)
     for line in header_lines[1:]:
         if not line:
             continue
         lower = line.lower()
-        if lower.startswith("host:"):
+        if lower.startswith("host:") or lower.startswith("origin:"):
             continue
         if lower.startswith("connection:"):
             # 升级请求保留原始 Connection 头（含 Upgrade token）
@@ -85,6 +89,9 @@ def _rewrite_head(method: str, target: str, header_lines: list[str], new_path: s
     out_lines.insert(1, f"Host: {host}")
     if not is_upgrade:
         out_lines.append("Connection: close")
+    if has_origin:
+        # 浏览器请求带 Origin 时改写为代理 authority（与 Host 一致）
+        out_lines.append(f"Origin: http://{host}")
     return ("\r\n".join(out_lines) + "\r\n\r\n").encode("latin-1")
 
 

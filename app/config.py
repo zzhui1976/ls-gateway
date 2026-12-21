@@ -16,7 +16,11 @@ class Settings(BaseSettings):
 
     # 用户实例池
     instance_base_port: int = 18300
-    gateway_domain: str = "127.0.0.1"  # trusted-host 值 = Host 头去掉端口
+    # trusted-host 值 = Host 头去掉端口。非 loopback：dsh 的 directory-picker
+    # auto 解析器把 trustedHosts 含远端 authority 视为「远程用户」→ 选
+    # browse（in-app 目录浏览器，起始=用户 HOME，可新建文件夹输入项目名），
+    # 而不是 native（OS 对话框，服务器上无法弹出）。
+    gateway_domain: str = "ls-gateway.local"
     idle_timeout_seconds: int = 900  # 15 分钟无访问回收
 
     class Config:
