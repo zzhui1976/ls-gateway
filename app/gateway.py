@@ -207,7 +207,34 @@ async def handle_client(client_reader, client_writer):
             up_writer.write(chunk)
         await up_writer.drain()
 
-        # 4. 双向管道：client ↔ upstream（WS 帧/请求 body/响应都走这里）
+        # 4. 响应头嗅探：浏览器导航请求（GET + Accept: text/html）收到实例 401
+        #    （dsh cookie 缺失/过期 → dsh 会渲染自己的匿名登录页，网关场景无解）
+        #    时改为 302 → /app，由 /app 自动重新注入 token 换新 cookie。
+        #    其余情况照常透传（XHR/API 401 保持原样，浏览器自行处理）。
+        if path_only.startswith("/u/"):
+            wants_html = "text/html" in headers.get("accept", "")
+            if method == "GET" and wants_html:
+                resp_head = b""
+                while b"\r\n\r\n" not in resp_head:
+                    chunk = await up_reader.read(65536)
+                    if not chunk:
+                        break
+                    resp_head += chunk
+                status = resp_head.split(b" ", 2)[1] if b" " in resp_head else b""
+                if status == b"401":
+                    client_writer.write(
+                        b"HTTP/1.1 302 Found\r\nLocation: /app\r\n"
+                        b"Content-Length: 0\r\nConnection: close\r\n\r\n"
+                    )
+                    await client_writer.drain()
+                    client_writer.close()
+                    up_writer.close()
+                    return
+                # 非 401：把已读的响应字节先发回客户端，再进管道
+                client_writer.write(resp_head)
+                await client_writer.drain()
+
+        # 5. 双向管道：client ↔ upstream（WS 帧/请求 body/响应都走这里）
         t1 = asyncio.create_task(_pipe(client_reader, up_writer))
         t2 = asyncio.create_task(_pipe(up_reader, client_writer))
         await asyncio.gather(t1, t2, return_exceptions=True)
