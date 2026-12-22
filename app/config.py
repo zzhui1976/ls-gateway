@@ -25,6 +25,14 @@ class Settings(BaseSettings):
     idle_timeout_seconds: int = 900  # 15 分钟无访问回收
     # 共享 API key 的来源文件（refs.DEEPSEEK_API_KEY），环境变量优先于文件
     shared_credentials_file: Path = Path.home() / ".dsh" / ".credentials.yaml"
+    # 容器化运行开关：true 时实例在 ls-sandbox 容器里跑（生产形态），
+    # false 时 dsh 直跑宿主机（开发形态）。两形态共存，其余代码零改动。
+    containerized: bool = False
+    # 容器镜像与资源限额（containerized=true 时生效）
+    container_image: str = "ls-sandbox:latest"
+    container_memory: str = "2g"
+    container_cpus: float = 2.0
+    container_pids_limit: int = 512
 
     class Config:
         env_prefix = "LSG_"
