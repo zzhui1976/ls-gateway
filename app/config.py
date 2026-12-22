@@ -1,5 +1,6 @@
 """ls-gateway 配置。"""
 
+import os
 from pathlib import Path
 
 from pydantic_settings import BaseSettings
@@ -22,9 +23,29 @@ class Settings(BaseSettings):
     # 而不是 native（OS 对话框，服务器上无法弹出）。
     gateway_domain: str = "ls-gateway.local"
     idle_timeout_seconds: int = 900  # 15 分钟无访问回收
+    # 共享 API key 的来源文件（refs.DEEPSEEK_API_KEY），环境变量优先于文件
+    shared_credentials_file: Path = Path.home() / ".dsh" / ".credentials.yaml"
 
     class Config:
         env_prefix = "LSG_"
 
 
 settings = Settings()
+
+
+def load_shared_api_key() -> str:
+    """读共享 DeepSeek API key：环境变量 DEEPSEEK_API_KEY 优先，
+    否则从 shared_credentials_file 的 refs.DEEPSEEK_API_KEY 读。
+    与 dsh credentials-local 的优先级一致（file > env，但这里我们想让
+    env 覆盖文件以便测试/换 key，且空值视为未配置）。"""
+    env_key = os.environ.get("DEEPSEEK_API_KEY", "")
+    if env_key:
+        return env_key
+    import yaml
+
+    try:
+        data = yaml.safe_load(settings.shared_credentials_file.read_text())
+        key = (data.get("refs") or {}).get("DEEPSEEK_API_KEY", "")
+        return key or ""
+    except (OSError, Exception):
+        return ""

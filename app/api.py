@@ -15,10 +15,10 @@ router = APIRouter()
 
 COOKIE_NAME = "lsg_session"
 
-# 网关 API key 来源：环境变量优先（跟 ls-platform 同一招）
-import os
+# 网关共享 API key：环境变量优先，否则读 ~/.dsh/.credentials.yaml 的 refs
+from app.config import load_shared_api_key
 
-API_KEY = os.environ.get("DEEPSEEK_API_KEY", "")
+API_KEY = load_shared_api_key()
 
 
 def _current_user(request: Request):

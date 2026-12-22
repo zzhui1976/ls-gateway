@@ -13,7 +13,7 @@ import asyncio
 import os
 
 from . import db
-from .config import settings
+from .config import load_shared_api_key, settings
 from .instances import manager
 
 INTERNAL_HOST = "127.0.0.1"
@@ -150,7 +150,7 @@ async def handle_client(client_reader, client_writer):
                 client_writer.close()
                 return
 
-            api_key = os.environ.get("DEEPSEEK_API_KEY", "")
+            api_key = load_shared_api_key()
             inst = await manager.get_or_launch(username, api_key)
             manager.touch(username)
             upstream_host, upstream_port = "127.0.0.1", inst.port
