@@ -5,3 +5,5 @@ __pycache__/
 .env
 nohup.out
 .DS_Store
+.data-gw.log
+docker/*.log
